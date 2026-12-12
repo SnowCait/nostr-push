@@ -1,3 +1,79 @@
 import { Hono } from "hono";
+import { decodeBase64Url } from "hono/utils/encode";
+import { validator } from "hono/validator";
+import { nip98Auth, type Nip98Env } from "./nip98";
+import { deleteSubscription, saveSubscription } from "./subscriptions";
 
-export default new Hono();
+const app = new Hono<Nip98Env & { Bindings: Cloudflare.Env }>();
+
+const allowedEndpoints = [
+	"fcm.googleapis.com",
+	"updates.push.services.mozilla.com",
+	"(.+).push.apple.com",
+	"(.+).notify.windows.com",
+].map(
+	(hostname) =>
+		new URLPattern({ protocol: "https", hostname, port: "", username: "", password: "" }),
+);
+
+function validEndpoint(value: unknown): value is string {
+	return (
+		typeof value === "string" &&
+		!value.includes("#") &&
+		allowedEndpoints.some((pattern) => pattern.test(value))
+	);
+}
+
+function decodeKey(value: string): Uint8Array | undefined {
+	if (!/^[A-Za-z0-9_-]+={0,2}$/.test(value)) return;
+	try {
+		return decodeBase64Url(value);
+	} catch {
+		return;
+	}
+}
+
+app.use("/subscriptions", nip98Auth);
+app.post(
+	"/subscriptions",
+	validator("json", async (value, c) => {
+		if (
+			!value ||
+			typeof value !== "object" ||
+			!validEndpoint(value.endpoint) ||
+			!value.keys ||
+			typeof value.keys !== "object"
+		)
+			return c.text("Bad Request", 400);
+		const { p256dh, auth } = value.keys;
+		if (typeof p256dh !== "string" || typeof auth !== "string") return c.text("Bad Request", 400);
+		const key = decodeKey(p256dh);
+		const secret = decodeKey(auth);
+		if (!key || key.length !== 65 || key[0] !== 4 || !secret || secret.length !== 16)
+			return c.text("Bad Request", 400);
+		try {
+			await crypto.subtle.importKey("raw", key, { name: "ECDH", namedCurve: "P-256" }, false, []);
+		} catch {
+			return c.text("Bad Request", 400);
+		}
+		return { endpoint: value.endpoint, p256dh, auth };
+	}),
+	async (c) => {
+		await saveSubscription(c.env.DB, c.get("pubkey"), c.req.valid("json"));
+		return c.body(null, 204);
+	},
+);
+app.delete(
+	"/subscriptions",
+	validator("json", (value, c) => {
+		if (!value || typeof value !== "object" || !validEndpoint(value.endpoint))
+			return c.text("Bad Request", 400);
+		return { endpoint: value.endpoint };
+	}),
+	async (c) => {
+		await deleteSubscription(c.env.DB, c.get("pubkey"), c.req.valid("json").endpoint);
+		return c.body(null, 204);
+	},
+);
+
+export default app;
