@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { finalizeEvent, generateSecretKey } from "nostr-tools/pure";
-import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { nip98Auth, type Nip98Env } from "../src/nip98";
 
 const url = "https://example.com/subscriptions?client=1";
@@ -39,13 +39,6 @@ function token(event: object, scheme = "Nostr") {
 	return `${scheme} ${btoa(JSON.stringify(event))}`;
 }
 
-async function digest(body: string) {
-	return Array.from(
-		new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body))),
-		(byte) => byte.toString(16).padStart(2, "0"),
-	).join("");
-}
-
 function request(
 	authorization?: string,
 	options: { url?: string; method?: string; body?: string } = {},
@@ -57,15 +50,13 @@ function request(
 	});
 }
 
-async function unauthorized(response: Response) {
+function unauthorized(response: Response) {
 	expect(response.status).toBe(401);
 	expect(response.headers.get("WWW-Authenticate")).toBe("Nostr");
 }
 
 describe("NIP-98 authentication", () => {
-	vi.useFakeTimers();
 	vi.setSystemTime(new Date(now * 1000));
-	afterEach(() => vi.setSystemTime(new Date(now * 1000)));
 	afterAll(() => vi.useRealTimers());
 
 	it.each(["Nostr", "nostr", "NOSTR", "NoStR"])(
@@ -81,14 +72,14 @@ describe("NIP-98 authentication", () => {
 	it.each([undefined, "Bearer abc", "Nostr !!!", "Nostr e30="])(
 		"rejects missing or malformed credentials: %s",
 		async (header) => {
-			await unauthorized(await request(header));
+			unauthorized(await request(header));
 		},
 	);
 
 	it.each(["id", "sig"] as const)("rejects an invalid event %s", async (field) => {
 		const event = signedEvent();
 		event[field] = "0".repeat(field === "id" ? 64 : 128);
-		await unauthorized(await request(token(event)));
+		unauthorized(await request(token(event)));
 	});
 
 	it.each([
@@ -100,38 +91,43 @@ describe("NIP-98 authentication", () => {
 		{ method: "DELETE" },
 		{ method: "post" },
 	])("rejects invalid event metadata %o", async (options) => {
-		await unauthorized(await request(token(signedEvent(options))));
+		unauthorized(await request(token(signedEvent(options))));
 	});
 
 	it("accepts a correct hash of the original bytes and preserves the body", async () => {
 		const body = '{ "message": "hello" }';
-		const event = signedEvent({ payload: await digest(body) });
+		const event = signedEvent({
+			payload: "f4a7939518b37d44750258a2b493f10cc9783f5dd47091c46b792d544e8a116b",
+		});
 		const response = await request(token(event), { body });
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ pubkey: event.pubkey, body });
 	});
 
 	it("rejects a missing payload tag for a non-empty body", async () => {
-		await unauthorized(await request(token(signedEvent()), { body: "hello" }));
+		unauthorized(await request(token(signedEvent()), { body: "hello" }));
 	});
 
 	it("rejects body changes even when JSON values are equivalent", async () => {
-		const event = signedEvent({ payload: await digest('{"a":1}') });
-		await unauthorized(await request(token(event), { body: '{ "a": 1 }' }));
+		const event = signedEvent({
+			payload: "015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862",
+		});
+		unauthorized(await request(token(event), { body: '{ "a": 1 }' }));
 	});
 
 	it("requires and validates a payload hash for an empty JSON object", async () => {
-		await unauthorized(await request(token(signedEvent()), { body: "{}" }));
-		const response = await request(token(signedEvent({ payload: await digest("{}") })), {
-			body: "{}",
-		});
-		expect(response.status).toBe(200);
-	});
-
-	it("rejects a validly signed event with a mismatched payload", async () => {
-		await unauthorized(
-			await request(token(signedEvent({ payload: await digest("other") })), { body: "body" }),
+		unauthorized(await request(token(signedEvent()), { body: "{}" }));
+		const response = await request(
+			token(
+				signedEvent({
+					payload: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+				}),
+			),
+			{
+				body: "{}",
+			},
 		);
+		expect(response.status).toBe(200);
 	});
 
 	it("does not turn downstream errors into authentication failures", async () => {
