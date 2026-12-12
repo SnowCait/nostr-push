@@ -22,6 +22,11 @@ export async function sendPush(
 				vapid,
 			);
 			const response = await fetch(subscription.endpoint, { ...payload, redirect: "manual" });
+			try {
+				await response.body?.cancel();
+			} catch {
+				// The HTTP status still determines the delivery result.
+			}
 			if (response.ok) {
 				result.delivered++;
 			} else if (response.status === 404 || response.status === 410) {

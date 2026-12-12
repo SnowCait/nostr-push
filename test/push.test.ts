@@ -101,9 +101,8 @@ describe("Web Push delivery", () => {
 			expired: 0,
 			failed: 0,
 		});
-		expect(fetchMock).toHaveBeenCalledTimes(2);
-		for (const [target, init] of fetchMock.mock.calls) {
-			expect([first, second]).toContain(target);
+		expect(fetchMock.mock.calls.map(([target]) => target).sort()).toEqual([first, second].sort());
+		for (const [, init] of fetchMock.mock.calls) {
 			expect(init).toMatchObject({
 				method: "post",
 				redirect: "manual",
@@ -137,10 +136,19 @@ describe("Web Push delivery", () => {
 			p256dh,
 			auth,
 		});
+		const canceled: string[] = [];
 		const fetchMock = vi.fn(async (target: string) => {
 			const code = target.split("/").at(-1);
 			if (code === "0network") throw new Error("network error");
-			return new Response(null, { status: Number(code) });
+			return new Response(
+				new ReadableStream({
+					cancel() {
+						canceled.push(code!);
+						if (code === "404" || code === "201") throw new Error("cancel failed");
+					},
+				}),
+				{ status: Number(code) },
+			);
 		});
 		vi.stubGlobal("fetch", fetchMock);
 		expect(await sendPush(env.DB, pubkey, { data: "hello" }, vapid)).toEqual({
@@ -149,6 +157,7 @@ describe("Web Push delivery", () => {
 			failed: 4,
 		});
 		expect(fetchMock).toHaveBeenCalledTimes(6);
+		expect(canceled.sort()).toEqual(["201", "302", "404", "410", "500"]);
 		expect((await getSubscriptions(env.DB, pubkey)).map((item) => item.endpoint).sort()).toEqual(
 			["201", "302", "500", "0network", "1invalid"]
 				.map((id) => `https://fcm.googleapis.com/${id}`)
