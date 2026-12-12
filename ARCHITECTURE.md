@@ -61,10 +61,10 @@ The VAPID public key is publicly accessible. Delivery requests require a bearer 
 | HTTP framework | Hono |
 | Storage | Cloudflare D1 |
 | Database access | D1 Workers Binding API |
+| Web Push | [@block65/webcrypto-web-push](https://github.com/block65/webcrypto-web-push) |
 
 ### Library candidates
 
-- [@block65/webcrypto-web-push](https://github.com/block65/webcrypto-web-push) for Web Push encryption and VAPID authentication.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) for NIP-98 authentication.
 
 ## Open questions

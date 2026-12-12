@@ -1,0 +1,39 @@
+import { buildPushPayload, type PushMessage, type VapidKeys } from "@block65/webcrypto-web-push";
+import { deleteSubscription, getSubscriptions } from "./subscriptions";
+
+export async function sendPush(
+	db: D1Database,
+	pubkey: string,
+	message: PushMessage,
+	vapid: VapidKeys,
+) {
+	const subscriptions = await getSubscriptions(db, pubkey);
+	const result = { delivered: 0, expired: 0, failed: 0 };
+
+	for (const subscription of subscriptions) {
+		try {
+			const payload = await buildPushPayload(
+				message,
+				{
+					endpoint: subscription.endpoint,
+					expirationTime: null,
+					keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+				},
+				vapid,
+			);
+			const response = await fetch(subscription.endpoint, { ...payload, redirect: "manual" });
+			if (response.ok) {
+				result.delivered++;
+			} else if (response.status === 404 || response.status === 410) {
+				await deleteSubscription(db, pubkey, subscription.endpoint);
+				result.expired++;
+			} else {
+				result.failed++;
+			}
+		} catch {
+			result.failed++;
+		}
+	}
+
+	return result;
+}
