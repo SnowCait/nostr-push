@@ -6,23 +6,21 @@ import { deleteSubscription, saveSubscription } from "./subscriptions";
 
 const app = new Hono<Nip98Env & { Bindings: Cloudflare.Env }>();
 
+const allowedEndpoints = [
+	"fcm.googleapis.com",
+	"updates.push.services.mozilla.com",
+	"(.+).push.apple.com",
+	"(.+).notify.windows.com",
+].map(
+	(hostname) =>
+		new URLPattern({ protocol: "https", hostname, port: "", username: "", password: "", hash: "" }),
+);
+
 function validEndpoint(value: unknown): value is string {
 	if (typeof value !== "string") return false;
 	try {
 		const url = new URL(value);
-		const hostname = url.hostname;
-		return (
-			url.protocol === "https:" &&
-			url.port === "" &&
-			!url.username &&
-			!url.password &&
-			!url.href.includes("#") &&
-			(hostname === "fcm.googleapis.com" ||
-				hostname === "updates.push.services.mozilla.com" ||
-				(hostname.length > ".push.apple.com".length && hostname.endsWith(".push.apple.com")) ||
-				(hostname.length > ".notify.windows.com".length &&
-					hostname.endsWith(".notify.windows.com")))
-		);
+		return !url.href.includes("#") && allowedEndpoints.some((pattern) => pattern.test(url.href));
 	} catch {
 		return false;
 	}
