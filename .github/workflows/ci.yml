@@ -20,5 +20,5 @@ jobs:
           run-install: false
       - run: npm ci
       - run: npm run check
-      - run: npm test -- --passWithNoTests
+      - run: npm test
       - run: npm run build
