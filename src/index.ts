@@ -13,17 +13,15 @@ const allowedEndpoints = [
 	"(.+).notify.windows.com",
 ].map(
 	(hostname) =>
-		new URLPattern({ protocol: "https", hostname, port: "", username: "", password: "", hash: "" }),
+		new URLPattern({ protocol: "https", hostname, port: "", username: "", password: "" }),
 );
 
 function validEndpoint(value: unknown): value is string {
-	if (typeof value !== "string") return false;
-	try {
-		const url = new URL(value);
-		return !url.href.includes("#") && allowedEndpoints.some((pattern) => pattern.test(url.href));
-	} catch {
-		return false;
-	}
+	return (
+		typeof value === "string" &&
+		!value.includes("#") &&
+		allowedEndpoints.some((pattern) => pattern.test(value))
+	);
 }
 
 function decodeKey(value: string): Uint8Array | undefined {
