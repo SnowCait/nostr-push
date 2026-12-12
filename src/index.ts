@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { decodeBase64Url } from "hono/utils/encode";
 import { validator } from "hono/validator";
 import { nip98Auth, type Nip98Env } from "./nip98";
 import { deleteSubscription, saveSubscription } from "./subscriptions";
@@ -27,12 +28,10 @@ function validEndpoint(value: unknown): value is string {
 	}
 }
 
-function decodeBase64Url(value: unknown): Uint8Array | undefined {
-	if (typeof value !== "string" || !/^[A-Za-z0-9_-]+={0,2}$/.test(value)) return;
+function decodeKey(value: string): Uint8Array | undefined {
+	if (!/^[A-Za-z0-9_-]+={0,2}$/.test(value)) return;
 	try {
-		return Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), (char) =>
-			char.charCodeAt(0),
-		);
+		return decodeBase64Url(value);
 	} catch {
 		return;
 	}
@@ -52,8 +51,8 @@ app.post(
 			return c.text("Bad Request", 400);
 		const { p256dh, auth } = value.keys;
 		if (typeof p256dh !== "string" || typeof auth !== "string") return c.text("Bad Request", 400);
-		const key = decodeBase64Url(p256dh);
-		const secret = decodeBase64Url(auth);
+		const key = decodeKey(p256dh);
+		const secret = decodeKey(auth);
 		if (!key || key.length !== 65 || key[0] !== 4 || !secret || secret.length !== 16)
 			return c.text("Bad Request", 400);
 		try {

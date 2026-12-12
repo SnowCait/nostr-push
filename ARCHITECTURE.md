@@ -45,7 +45,7 @@ The VAPID public key is publicly accessible. Delivery requests require a bearer 
 
 ## Security
 
-- Restrict push endpoints to HTTPS on the standard port, without user information or fragments. Allowed hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`. Delivery must also control redirects to prevent SSRF.
+- Restrict push endpoints to HTTPS on the standard port, without user information or fragments. Allowed hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`. Web Push delivery must not follow HTTP redirects.
 - Restrict cross-origin browser requests to the configured application origin.
 - Store the VAPID private key and delivery API token using [Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
 - Exclude subscription endpoints, subscription secrets, and credentials from logs.

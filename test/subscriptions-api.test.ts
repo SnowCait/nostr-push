@@ -1,5 +1,6 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { encodeBase64Url } from "hono/utils/encode";
 import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools/pure";
 import { beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import app from "../src/index";
@@ -15,13 +16,6 @@ let p256dh: string;
 let otherKey: string;
 const auth = "AQEBAQEBAQEBAQEBAQEBAQ";
 const otherAuth = "AgICAgICAgICAgICAgICAg";
-
-function base64url(bytes: Uint8Array): string {
-	return btoa(String.fromCharCode(...bytes))
-		.replace(/\+/g, "-")
-		.replace(/\//g, "_")
-		.replace(/=+$/, "");
-}
 
 async function signedRequest(
 	method: "POST" | "DELETE",
@@ -73,12 +67,12 @@ describe("subscription API", () => {
 		const key2 = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
 			"deriveBits",
 		])) as CryptoKeyPair;
-		p256dh = base64url(
-			new Uint8Array((await crypto.subtle.exportKey("raw", key1.publicKey)) as ArrayBuffer),
-		);
-		otherKey = base64url(
-			new Uint8Array((await crypto.subtle.exportKey("raw", key2.publicKey)) as ArrayBuffer),
-		);
+		p256dh = encodeBase64Url(
+			(await crypto.subtle.exportKey("raw", key1.publicKey)) as ArrayBuffer,
+		).replace(/=+$/, "");
+		otherKey = encodeBase64Url(
+			(await crypto.subtle.exportKey("raw", key2.publicKey)) as ArrayBuffer,
+		).replace(/=+$/, "");
 	});
 	beforeEach(async () => {
 		await env.DB.prepare("DELETE FROM subscriptions").run();
@@ -107,6 +101,10 @@ describe("subscription API", () => {
 		"requires authentication and a hash of the actual %s body",
 		async (method) => {
 			const body = JSON.stringify(subscription());
+			if (method === "DELETE") {
+				expect((await signedRequest("POST", body)).status).toBe(204);
+			}
+			const expected = method === "DELETE" ? [{ endpoint, p256dh, auth }] : [];
 			expect(
 				(
 					await app.request(
@@ -116,10 +114,11 @@ describe("subscription API", () => {
 					)
 				).status,
 			).toBe(401);
+			expect(await getSubscriptions(env.DB, alicePubkey)).toEqual(expected);
 			const response = await signedRequest(method, body, alice, body + " ");
 			expect(response.status).toBe(401);
 			expect(response.headers.get("WWW-Authenticate")).toBe("Nostr");
-			expect(await getSubscriptions(env.DB, alicePubkey)).toEqual([]);
+			expect(await getSubscriptions(env.DB, alicePubkey)).toEqual(expected);
 		},
 	);
 
@@ -176,19 +175,19 @@ describe("subscription API", () => {
 		expect(await getSubscriptions(env.DB, alicePubkey)).toEqual([{ endpoint, p256dh, auth }]);
 	});
 
-	it.each([
-		{ p256dh: "bad+key", auth },
-		{ p256dh: base64url(new Uint8Array(64)), auth },
-		{ p256dh: base64url(new Uint8Array(65)), auth },
-		{ p256dh: base64url(new Uint8Array(65).fill(4)), auth },
-		{ p256dh: "valid", auth: "bad/secret" },
-		{ p256dh: "valid", auth: "AQ" },
-	])("rejects malformed or invalid encryption keys", async (keys) => {
+	it("rejects malformed or invalid encryption keys", async () => {
 		await signedRequest("POST", JSON.stringify(subscription()));
-		const invalid = { ...keys, p256dh: keys.p256dh === "valid" ? p256dh : keys.p256dh };
-		expect((await signedRequest("POST", JSON.stringify({ endpoint, keys: invalid }))).status).toBe(
-			400,
-		);
-		expect(await getSubscriptions(env.DB, alicePubkey)).toEqual([{ endpoint, p256dh, auth }]);
+		const cases = [
+			{ p256dh: "bad+key", auth },
+			{ p256dh: encodeBase64Url(new Uint8Array(64).buffer).replace(/=+$/, ""), auth },
+			{ p256dh: encodeBase64Url(new Uint8Array(65).buffer).replace(/=+$/, ""), auth },
+			{ p256dh: encodeBase64Url(new Uint8Array(65).fill(4).buffer).replace(/=+$/, ""), auth },
+			{ p256dh, auth: "bad/secret" },
+			{ p256dh, auth: "AQ" },
+		];
+		for (const keys of cases) {
+			expect((await signedRequest("POST", JSON.stringify({ endpoint, keys }))).status).toBe(400);
+			expect(await getSubscriptions(env.DB, alicePubkey)).toEqual([{ endpoint, p256dh, auth }]);
+		}
 	});
 });
