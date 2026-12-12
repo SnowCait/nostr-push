@@ -20,10 +20,13 @@ Install dependencies and start the local Workers development server:
 
 ```sh
 npm ci
+npx cf d1 migrations apply 00000000-0000-4000-8000-000000000002 --local
 npm run dev
 ```
 
 The application has no routes yet, so requests return 404.
+
+Run the migration command again whenever migrations change. The UUID identifies the local database in development mode only. The command records applied migrations, and the local database persists across server restarts. The test suite applies migrations separately to its isolated database.
 
 Run the checks and build locally:
 
