@@ -12,6 +12,7 @@
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint"
 	},
 	"dependencies": {
+		"@block65/webcrypto-web-push": "^2.0.0",
 		"hono": "^5.0.2",
 		"nostr-tools": "^2.26.1"
 	},
