@@ -39,14 +39,11 @@ function token(event: object, scheme = "Nostr") {
 	return `${scheme} ${btoa(JSON.stringify(event))}`;
 }
 
-function request(
-	authorization?: string,
-	options: { url?: string; method?: string; body?: string } = {},
-) {
-	return app.request(options.url ?? url, {
-		method: options.method ?? "POST",
+function request(authorization?: string, body?: string) {
+	return app.request(url, {
+		method: "POST",
 		headers: authorization ? { Authorization: authorization } : {},
-		body: options.body,
+		body,
 	});
 }
 
@@ -99,33 +96,31 @@ describe("NIP-98 authentication", () => {
 		const event = signedEvent({
 			payload: "f4a7939518b37d44750258a2b493f10cc9783f5dd47091c46b792d544e8a116b",
 		});
-		const response = await request(token(event), { body });
+		const response = await request(token(event), body);
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ pubkey: event.pubkey, body });
 	});
 
 	it("rejects a missing payload tag for a non-empty body", async () => {
-		unauthorized(await request(token(signedEvent()), { body: "hello" }));
+		unauthorized(await request(token(signedEvent()), "hello"));
 	});
 
 	it("rejects body changes even when JSON values are equivalent", async () => {
 		const event = signedEvent({
 			payload: "015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862",
 		});
-		unauthorized(await request(token(event), { body: '{ "a": 1 }' }));
+		unauthorized(await request(token(event), '{ "a": 1 }'));
 	});
 
 	it("requires and validates a payload hash for an empty JSON object", async () => {
-		unauthorized(await request(token(signedEvent()), { body: "{}" }));
+		unauthorized(await request(token(signedEvent()), "{}"));
 		const response = await request(
 			token(
 				signedEvent({
 					payload: "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
 				}),
 			),
-			{
-				body: "{}",
-			},
+			"{}",
 		);
 		expect(response.status).toBe(200);
 	});
