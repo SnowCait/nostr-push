@@ -12,6 +12,14 @@ Under development.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the architecture and design decisions.
 
+## Subscription API
+
+`POST /subscriptions` registers or updates a browser `PushSubscription.toJSON()` object. It requires an HTTPS `endpoint` and `keys` containing Base64URL `p256dh` and `auth` values; `expirationTime` and other properties are ignored. `DELETE /subscriptions` accepts a JSON object containing `endpoint` and succeeds even if the subscription does not exist.
+
+Both routes require NIP-98 authentication, including a payload hash of the exact request body. The authenticated public key owns the subscription. Successful requests return `204`; invalid input returns `400` and authentication failures return `401`.
+
+Endpoints must use HTTPS on the standard port, without user information or a fragment. Supported hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`.
+
 ## Development
 
 Use Node.js 24.22.0 or later in the 24.x series and npm. The project also supports the other Node.js versions listed in `package.json`. Cloudflare CLI and Vite+ are installed as project dependencies; no Cloudflare login is needed for local development or verification.
@@ -23,8 +31,6 @@ npm ci
 npx cf d1 migrations apply 00000000-0000-4000-8000-000000000002 --local
 npm run dev
 ```
-
-The application has no routes yet, so requests return 404.
 
 Run the migration command again whenever migrations change. The UUID identifies the local database in development mode only. The command records applied migrations, and the local database persists across server restarts. The test suite applies migrations separately to its isolated database.
 

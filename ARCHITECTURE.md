@@ -25,7 +25,9 @@ Subscriptions are associated with Nostr public keys.
 
 An account can have multiple subscriptions. Each subscription is identified by the combination of its owner's public key and push endpoint.
 
-Repeated registration must not create duplicate records.
+`POST /subscriptions` registers or updates a subscription from a browser `PushSubscription.toJSON()` object. `DELETE /subscriptions` removes the subscription identified by its endpoint and succeeds if it is absent. Both accept JSON and return 204 on success, 400 for invalid input, and 401 for authentication failure. Repeated registration updates encryption keys without creating duplicate records. Other public keys using the same endpoint are unaffected.
+
+Clients manage which accounts receive notifications. Switching accounts does not automatically remove existing subscriptions.
 
 Subscription registration and removal are authenticated using [NIP-98](https://github.com/nostr-protocol/nips/blob/master/98.md). Requests containing a body must include a valid payload hash.
 
@@ -43,7 +45,7 @@ The VAPID public key is publicly accessible. Delivery requests require a bearer 
 
 ## Security
 
-- Validate push endpoints to prevent server-side request forgery (SSRF).
+- Restrict push endpoints to HTTPS on the standard port, without user information or fragments. Allowed hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`. Delivery must also control redirects to prevent SSRF.
 - Restrict cross-origin browser requests to the configured application origin.
 - Store the VAPID private key and delivery API token using [Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
 - Exclude subscription endpoints, subscription secrets, and credentials from logs.
@@ -67,7 +69,5 @@ The VAPID public key is publicly accessible. Delivery requests require a bearer 
 
 ## Open questions
 
-- Supported push endpoints and SSRF prevention
-- Subscription lifecycle when switching accounts
 - Notification payload format
 - Partial delivery failure handling
