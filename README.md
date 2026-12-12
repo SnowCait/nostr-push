@@ -25,6 +25,16 @@ npm run dev
 
 The application has no routes yet, so requests return 404.
 
+To initialize the local D1 database, start the development server and run the initial migration once in another terminal:
+
+```sh
+curl -sS http://localhost:5173/cdn-cgi/local/explorer/api/d1/database/DB-nostr-push/raw \
+  -H 'Content-Type: application/json' \
+  --data "$(node -e 'process.stdout.write(JSON.stringify({sql:require("fs").readFileSync("migrations/0001_create_subscriptions_table.sql", "utf8")}))')"
+```
+
+This applies the SQL to the development server's local database without recording migration history. The local database persists across server restarts. The test suite applies migrations separately to its isolated database.
+
 Run the checks and build locally:
 
 ```sh
