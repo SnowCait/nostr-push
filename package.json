@@ -12,7 +12,8 @@
 		"typecheck": "cf workers types && vp check --no-fmt --no-lint"
 	},
 	"dependencies": {
-		"hono": "^5.0.2"
+		"hono": "^5.0.2",
+		"nostr-tools": "^2.26.1"
 	},
 	"devDependencies": {
 		"@cloudflare/vite-plugin": "^2.0.0",
