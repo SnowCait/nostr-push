@@ -55,7 +55,7 @@ The VAPID public key is publicly accessible. Delivery requests require a bearer 
 | Language | TypeScript |
 | Package manager | npm |
 | Runtime | Cloudflare Workers |
-| Development and deployment | Wrangler |
+| Development and deployment | Cloudflare CLI (cf) |
 | HTTP framework | Hono |
 | Storage | Cloudflare D1 |
 | Database access | D1 Workers Binding API |

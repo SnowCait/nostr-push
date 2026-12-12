@@ -11,7 +11,3 @@ Each deployment serves a single application.
 Under development.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the architecture and design decisions.
-
-## License
-
-[MIT](LICENSE)
