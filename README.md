@@ -31,7 +31,7 @@ Run the checks and build locally:
 npm run check                          # Generate Workers types, then check formatting, lint, and types
 npm run typecheck                      # Generate Workers types, then check types
 npm run format                         # Format files
-npm test -- --run --passWithNoTests     # Run tests once, allowing an empty test suite
+npm test -- --passWithNoTests           # Run tests once, allowing an empty test suite
 npm run build                          # Build the Worker
 ```
 
