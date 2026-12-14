@@ -124,19 +124,19 @@ describe("subscription API", () => {
 				expect((await signedRequest("POST", body)).status).toBe(204);
 			}
 			const expected = method === "DELETE" ? [{ endpoint, p256dh, auth }] : [];
-			expect(
-				(
-					await app.request(
-						url,
-						{ method, headers: { "Content-Type": "application/json", Origin: origin }, body },
-						{ ...env, ALLOWED_ORIGIN: origin },
-					)
-				).status,
-			).toBe(401);
+			const missingAuth = await app.request(
+				url,
+				{ method, headers: { "Content-Type": "application/json", Origin: origin }, body },
+				{ ...env, ALLOWED_ORIGIN: origin },
+			);
+			expect(missingAuth.status).toBe(401);
+			expect(missingAuth.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+			expect(missingAuth.headers.get("WWW-Authenticate")).toBe("Nostr");
 			expect(await getSubscriptions(env.DB, alicePubkey)).toEqual(expected);
 			const response = await signedRequest(method, body, alice, body + " ");
 			expect(response.status).toBe(401);
 			expect(response.headers.get("WWW-Authenticate")).toBe("Nostr");
+			expect(response.headers.get("Access-Control-Allow-Origin")).toBe(origin);
 			expect(await getSubscriptions(env.DB, alicePubkey)).toEqual(expected);
 		},
 	);

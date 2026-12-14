@@ -35,28 +35,27 @@ describe("browser origin and CORS", () => {
 		},
 	);
 
-	it.each(["POST", "DELETE"])(
-		"preserves CORS headers on %s authentication errors",
-		async (method) => {
-			const response = await app.request(
-				"/subscriptions",
-				{ method, headers: { Origin: origin } },
-				settings,
-			);
-			expect(response.status).toBe(401);
-			expect(response.headers.get("Access-Control-Allow-Origin")).toBe(origin);
-			expect(response.headers.get("WWW-Authenticate")).toBe("Nostr");
-		},
-	);
-
-	it.each(["/vapid-public-key", "/subscriptions"])(
-		"rejects missing and mismatched origins for %s",
-		async (path) => {
+	it.each([
+		["/vapid-public-key", "GET", ""],
+		["/subscriptions", "POST", "authorization,content-type"],
+		["/subscriptions", "DELETE", "authorization,content-type"],
+	] as const)(
+		"rejects missing and mismatched origins for %s %s and its preflight",
+		async (path, method, requestedHeaders) => {
 			for (const header of [undefined, "https://evil.example"]) {
-				for (const method of ["GET", "POST", "DELETE", "OPTIONS"]) {
+				for (const preflight of [false, true]) {
 					const response = await app.request(
 						path,
-						{ method, headers: header ? { Origin: header } : {} },
+						{
+							method: preflight ? "OPTIONS" : method,
+							headers: {
+								...(header ? { Origin: header } : {}),
+								...(preflight ? { "Access-Control-Request-Method": method } : {}),
+								...(preflight && requestedHeaders
+									? { "Access-Control-Request-Headers": requestedHeaders }
+									: {}),
+							},
+						},
 						settings,
 					);
 					expect(response.status).toBe(403);
@@ -66,13 +65,17 @@ describe("browser origin and CORS", () => {
 		},
 	);
 
-	it.each([undefined, "", "*"])(
-		"fails closed when the configured origin is missing or a wildcard",
-		async (allowed) => {
-			for (const path of ["/vapid-public-key", "/subscriptions"]) {
+	it.each([
+		["/vapid-public-key", "GET"],
+		["/subscriptions", "POST"],
+		["/subscriptions", "DELETE"],
+	] as const)(
+		"fails closed for %s %s when the configured origin is missing or a wildcard",
+		async (path, method) => {
+			for (const allowed of [undefined, "", "*"]) {
 				const response = await app.request(
 					path,
-					{ headers: { Origin: origin } },
+					{ method, headers: { Origin: origin } },
 					{ ...settings, ALLOWED_ORIGIN: allowed },
 				);
 				expect(response.status).toBe(500);
