@@ -7,6 +7,9 @@ export default defineConfig(({ mode }) => ({
 		compatibilityDate: "2026-12-08",
 		entrypoint,
 		env: {
+			API_TOKEN: bindings.secret(),
+			VAPID_PRIVATE_KEY: bindings.secret(),
+			VAPID_SUBJECT: bindings.secret(),
 			DB: bindings.d1({
 				name: "nostr-push",
 				...(mode === "development" && { id: "00000000-0000-4000-8000-000000000002" }),

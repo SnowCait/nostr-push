@@ -16,7 +16,7 @@ Each application has an independent deployment consisting of:
 - Cloudflare Worker
 - D1 database
 - VAPID key pair
-- Delivery API token
+- API token
 - Allowed application origin
 
 ## Subscription management
@@ -35,19 +35,19 @@ The authenticated public key determines the subscription owner. Users' Nostr pri
 
 ## Notification delivery
 
-External notification producers submit authenticated delivery requests specifying a recipient's Nostr public key and notification payload.
+Trusted notification producers send `POST /push` with bearer-token authentication and a JSON body containing a recipient's 64-character lowercase hexadecimal `pubkey` and a `payload` JSON object. The optional `ttl` is a nonnegative safe integer in seconds; it defaults to 86,400 and may be zero. The payload has no application-specific schema.
 
-Nostr Push delivers the payload to all registered subscriptions associated with that public key using Web Push and VAPID.
+The serialized payload must be at most 3,993 UTF-8 bytes. [RFC 8291 §4](https://www.rfc-editor.org/rfc/rfc8291.html#section-4) does not require push services to support encrypted payloads larger than 4,096 bytes; this is not an absolute protocol limit. Subtracting the 86-byte encryption header, one-byte padding delimiter, and 16-byte AES-GCM authentication tag leaves 3,993 bytes of plaintext. The adopted Web Push library also enforces this limit. The API validates the size before subscription lookup so oversized payloads return HTTP 400 instead of individual delivery failures, including when no subscriptions exist.
 
-Subscriptions confirmed to have expired or become permanently invalid are removed.
+Nostr Push synchronously sends the payload to all subscriptions for the public key using Web Push and VAPID. A completed request returns HTTP 200 with `delivered`, `expired`, and `failed` counts, including zero counts when there are no subscriptions. `delivered` counts requests accepted by push services; it does not guarantee device delivery. Responses with status 404 or 410 remove the affected subscription and increment `expired`. Individual encryption, delivery, or expired-subscription deletion failures increment `failed` without stopping remaining deliveries; a completed request still returns 200. Invalid input and malformed Authorization headers return 400. Missing Authorization headers and mismatched tokens return 401. Missing or empty required settings, failure to derive the VAPID public key, and subscription lookup failures return 500.
 
-The VAPID public key is publicly accessible. Delivery requests require a bearer token shared only with trusted notification producers.
+The delivery API uses the `API_TOKEN`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` Worker bindings. The API token authenticates trusted external services, including notification producers. The VAPID public key is derived from the private key and requires no separate setting. It is intended to be publicly accessible to clients.
 
 ## Security
 
 - Restrict push endpoints to HTTPS on the standard port, without user information or fragments. Allowed hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`. Web Push delivery must not follow HTTP redirects.
 - Restrict cross-origin browser requests to the configured application origin.
-- Store the VAPID private key and delivery API token using [Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
+- Store the VAPID private key and API token using [Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
 - Exclude subscription endpoints, subscription secrets, and credentials from logs.
 
 ## Technology
@@ -63,8 +63,3 @@ The VAPID public key is publicly accessible. Delivery requests require a bearer 
 | Storage | Cloudflare D1 |
 | Database access | D1 Workers Binding API |
 | Web Push | [@block65/webcrypto-web-push](https://github.com/block65/webcrypto-web-push) |
-
-## Open questions
-
-- Notification payload format
-- Partial delivery failure handling

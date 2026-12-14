@@ -1,7 +1,9 @@
 import { Hono } from "hono";
+import { bearerAuth } from "hono/bearer-auth";
 import { decodeBase64Url } from "hono/utils/encode";
 import { validator } from "hono/validator";
 import { nip98Auth, type Nip98Env } from "./nip98";
+import { deriveVapidPublicKey, sendPush } from "./push";
 import { deleteSubscription, saveSubscription } from "./subscriptions";
 
 const app = new Hono<Nip98Env & { Bindings: Cloudflare.Env }>();
@@ -73,6 +75,53 @@ app.delete(
 	async (c) => {
 		await deleteSubscription(c.env.DB, c.get("pubkey"), c.req.valid("json").endpoint);
 		return c.body(null, 204);
+	},
+);
+
+// RFC 8291 §4: 4096 bytes minus an 86-byte header, 1-byte delimiter, and 16-byte tag.
+const MAX_PAYLOAD_BYTES = 3993;
+
+app.post(
+	"/push",
+	(c, next) => {
+		if (!c.env.API_TOKEN) return c.text("Internal Server Error", 500);
+		return bearerAuth<Nip98Env & { Bindings: Cloudflare.Env }>({ token: c.env.API_TOKEN })(c, next);
+	},
+	validator("json", (value, c) => {
+		if (
+			!value ||
+			typeof value !== "object" ||
+			typeof value.pubkey !== "string" ||
+			!/^[0-9a-f]{64}$/.test(value.pubkey) ||
+			!value.payload ||
+			typeof value.payload !== "object" ||
+			Array.isArray(value.payload) ||
+			new TextEncoder().encode(JSON.stringify(value.payload)).byteLength > MAX_PAYLOAD_BYTES ||
+			(value.ttl !== undefined && (!Number.isSafeInteger(value.ttl) || value.ttl < 0))
+		) {
+			return c.text("Bad Request", 400);
+		}
+		return { pubkey: value.pubkey, payload: value.payload, ttl: value.ttl };
+	}),
+	async (c) => {
+		const { VAPID_PRIVATE_KEY, VAPID_SUBJECT } = c.env;
+		if (!VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return c.text("Internal Server Error", 500);
+		const { pubkey, payload, ttl } = c.req.valid("json");
+		try {
+			const result = await sendPush(
+				c.env.DB,
+				pubkey,
+				{ data: payload, ...(ttl === undefined ? {} : { options: { ttl } }) },
+				{
+					publicKey: deriveVapidPublicKey(VAPID_PRIVATE_KEY),
+					privateKey: VAPID_PRIVATE_KEY,
+					subject: VAPID_SUBJECT,
+				},
+			);
+			return c.json(result);
+		} catch {
+			return c.text("Internal Server Error", 500);
+		}
 	},
 );
 

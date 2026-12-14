@@ -20,6 +20,22 @@ Both routes require NIP-98 authentication, including a payload hash of the exact
 
 Endpoints must use HTTPS on the standard port, without user information or a fragment. Supported hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`.
 
+## Delivery API
+
+`POST /push` synchronously sends a notification to subscriptions owned by the given public key. Authenticate with `Authorization: Bearer <token>` and send JSON:
+
+```json
+{
+	"pubkey": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+	"payload": { "title": "New notification", "body": "Someone mentioned you." },
+	"ttl": 86400
+}
+```
+
+The public key must be 64 lowercase hexadecimal characters. `payload` is a JSON object with a maximum serialized UTF-8 size of 3,993 bytes. `ttl` is an optional nonnegative safe integer in seconds, defaulting to 86,400; zero is permitted. The response is `200` with `delivered`, `expired`, and `failed` counts, including when no subscriptions exist. `delivered` counts acceptance by push services, not receipt by devices. Invalid input or a malformed Authorization header returns `400`; a missing header or mismatched token returns `401`. Missing or empty required settings, an unusable VAPID private key, and subscription lookup failures return `500`. Individual encryption, delivery, or expired-subscription deletion failures increment `failed`; the completed request still returns `200`.
+
+Configure the Worker bindings `API_TOKEN`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`. Use an API token for trusted external services that is compatible with the Bearer token syntax, a Base64URL-encoded VAPID private key, and a VAPID contact subject such as a `mailto:` URL. The VAPID public key is derived from the private key and does not require a separate setting. For local development, put these values in an untracked `.dev.vars` file; configure Workers secrets for deployment. Do not commit credentials.
+
 ## Development
 
 Use Node.js 24.22.0 or later in the 24.x series and npm. The project also supports the other Node.js versions listed in `package.json`. Cloudflare CLI and Vite+ are installed as project dependencies; no Cloudflare login is needed for local development or verification.
