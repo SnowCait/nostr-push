@@ -3,7 +3,7 @@ import { bearerAuth } from "hono/bearer-auth";
 import { decodeBase64Url } from "hono/utils/encode";
 import { validator } from "hono/validator";
 import { nip98Auth, type Nip98Env } from "./nip98";
-import { getVapidPublicKey, sendPush } from "./push";
+import { deriveVapidPublicKey, sendPush } from "./push";
 import { deleteSubscription, saveSubscription } from "./subscriptions";
 
 const app = new Hono<Nip98Env & { Bindings: Cloudflare.Env }>();
@@ -84,11 +84,8 @@ const MAX_PAYLOAD_BYTES = 3993;
 app.post(
 	"/push",
 	(c, next) => {
-		if (!c.env.DELIVERY_API_TOKEN) return c.text("Internal Server Error", 500);
-		return bearerAuth<Nip98Env & { Bindings: Cloudflare.Env }>({ token: c.env.DELIVERY_API_TOKEN })(
-			c,
-			next,
-		);
+		if (!c.env.API_TOKEN) return c.text("Internal Server Error", 500);
+		return bearerAuth<Nip98Env & { Bindings: Cloudflare.Env }>({ token: c.env.API_TOKEN })(c, next);
 	},
 	validator("json", (value, c) => {
 		if (
@@ -116,7 +113,7 @@ app.post(
 				pubkey,
 				{ data: payload, ...(ttl === undefined ? {} : { options: { ttl } }) },
 				{
-					publicKey: getVapidPublicKey(VAPID_PRIVATE_KEY),
+					publicKey: deriveVapidPublicKey(VAPID_PRIVATE_KEY),
 					privateKey: VAPID_PRIVATE_KEY,
 					subject: VAPID_SUBJECT,
 				},

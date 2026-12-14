@@ -11,7 +11,7 @@ const token = "test-delivery-token";
 let p256dh: string;
 let vapidPublicKey: string;
 let settings: {
-	DELIVERY_API_TOKEN: string;
+	API_TOKEN: string;
 	VAPID_PRIVATE_KEY: string;
 	VAPID_SUBJECT: string;
 };
@@ -55,7 +55,7 @@ describe("push API", () => {
 			(await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer,
 		).replace(/=+$/, "");
 		settings = {
-			DELIVERY_API_TOKEN: token,
+			API_TOKEN: token,
 			VAPID_PRIVATE_KEY: jwk.d!,
 			VAPID_SUBJECT: "mailto:test@example.com",
 		};
@@ -156,8 +156,8 @@ describe("push API", () => {
 	});
 
 	it.each([
-		["DELIVERY_API_TOKEN", ""],
-		["DELIVERY_API_TOKEN", undefined],
+		["API_TOKEN", ""],
+		["API_TOKEN", undefined],
 		["VAPID_PRIVATE_KEY", ""],
 		["VAPID_PRIVATE_KEY", undefined],
 		["VAPID_SUBJECT", ""],

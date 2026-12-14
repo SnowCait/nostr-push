@@ -16,7 +16,7 @@ Each application has an independent deployment consisting of:
 - Cloudflare Worker
 - D1 database
 - VAPID key pair
-- Delivery API token
+- API token
 - Allowed application origin
 
 ## Subscription management
@@ -41,13 +41,13 @@ The serialized payload must be at most 3,993 UTF-8 bytes. [RFC 8291 §4](https:/
 
 Nostr Push synchronously sends the payload to all subscriptions for the public key using Web Push and VAPID. A completed request returns HTTP 200 with `delivered`, `expired`, and `failed` counts, including zero counts when there are no subscriptions. `delivered` counts requests accepted by push services; it does not guarantee device delivery. Responses with status 404 or 410 remove the affected subscription and increment `expired`. Individual encryption, delivery, or expired-subscription deletion failures increment `failed` without stopping remaining deliveries; a completed request still returns 200. Invalid input and malformed Authorization headers return 400. Missing Authorization headers and mismatched tokens return 401. Missing or empty required settings, failure to derive the VAPID public key, and subscription lookup failures return 500.
 
-The delivery API uses the `DELIVERY_API_TOKEN`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` Worker bindings. The token is shared only with trusted notification producers. The VAPID public key is derived from the private key and requires no separate setting. It is intended to be publicly accessible to clients.
+The delivery API uses the `API_TOKEN`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` Worker bindings. The API token authenticates trusted external services, including notification producers. The VAPID public key is derived from the private key and requires no separate setting. It is intended to be publicly accessible to clients.
 
 ## Security
 
 - Restrict push endpoints to HTTPS on the standard port, without user information or fragments. Allowed hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`. Web Push delivery must not follow HTTP redirects.
 - Restrict cross-origin browser requests to the configured application origin.
-- Store the VAPID private key and delivery API token using [Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
+- Store the VAPID private key and API token using [Workers secrets](https://developers.cloudflare.com/workers/configuration/secrets/).
 - Exclude subscription endpoints, subscription secrets, and credentials from logs.
 
 ## Technology
