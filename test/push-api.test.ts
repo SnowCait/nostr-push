@@ -96,6 +96,7 @@ describe("push API", () => {
 		["Basic bad", 400],
 		["Bearer bad!", 400],
 	] as const)("rejects authorization %s", async (header, status) => {
+		await saveSubscription(env.DB, pubkey, { endpoint, p256dh, auth: "AQEBAQEBAQEBAQEBAQEBAQ" });
 		const fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
 		const response = await request(valid(), header);
@@ -110,13 +111,19 @@ describe("push API", () => {
 		"{}",
 		JSON.stringify({ pubkey: "AB".repeat(32), payload: {} }),
 		JSON.stringify({ pubkey: "ab", payload: {} }),
+	])("rejects malformed input or an invalid public key %s", async (body) => {
+		expect((await request(body)).status).toBe(400);
+	});
+
+	it.each([
 		...([null, [], "text", 1, false] as const).map((payload) =>
 			JSON.stringify({ pubkey, payload }),
 		),
 		...([null, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, "1"] as const).map((ttl) =>
 			JSON.stringify({ pubkey, payload: {}, ttl }),
 		),
-	])("rejects invalid input %s", async (body) => {
+	])("rejects invalid payloads or TTL values without sending: %s", async (body) => {
+		await saveSubscription(env.DB, pubkey, { endpoint, p256dh, auth: "AQEBAQEBAQEBAQEBAQEBAQ" });
 		const fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
 		expect((await request(body)).status).toBe(400);
@@ -134,8 +141,11 @@ describe("push API", () => {
 		expect(
 			(await request(JSON.stringify({ pubkey, payload: { text: payload.text + "a" } }))).status,
 		).toBe(400);
-		expect(fetchMock).not.toHaveBeenCalled();
 		await saveSubscription(env.DB, pubkey, { endpoint, p256dh, auth: "AQEBAQEBAQEBAQEBAQEBAQ" });
+		expect(
+			(await request(JSON.stringify({ pubkey, payload: { text: payload.text + "a" } }))).status,
+		).toBe(400);
+		expect(fetchMock).not.toHaveBeenCalled();
 		fetchMock.mockResolvedValue(new Response(null, { status: 201 }));
 		const delivered = await request(JSON.stringify({ pubkey, payload }));
 		expect(delivered.status).toBe(200);
@@ -157,6 +167,19 @@ describe("push API", () => {
 		vi.stubGlobal("fetch", fetchMock);
 		expect((await request(valid(), `Bearer ${token}`, { [name]: value })).status).toBe(500);
 		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("returns 500 without sending when subscription lookup fails", async () => {
+		await saveSubscription(env.DB, pubkey, { endpoint, p256dh, auth: "AQEBAQEBAQEBAQEBAQEBAQ" });
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		await env.DB.prepare("ALTER TABLE subscriptions RENAME TO unavailable_subscriptions").run();
+		try {
+			expect((await request(valid())).status).toBe(500);
+			expect(fetchMock).not.toHaveBeenCalled();
+		} finally {
+			await env.DB.prepare("ALTER TABLE unavailable_subscriptions RENAME TO subscriptions").run();
+		}
 	});
 
 	it.each([

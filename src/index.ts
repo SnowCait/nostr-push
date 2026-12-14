@@ -94,7 +94,6 @@ app.post(
 		if (
 			!value ||
 			typeof value !== "object" ||
-			Array.isArray(value) ||
 			typeof value.pubkey !== "string" ||
 			!/^[0-9a-f]{64}$/.test(value.pubkey) ||
 			!value.payload ||
