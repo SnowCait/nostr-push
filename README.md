@@ -70,4 +70,4 @@ npm test                               # Run tests once
 npm run build                          # Build the Worker
 ```
 
-For a future deployment, use Cloudflare Workers Builds with GitHub integration. GitHub Actions runs verification only.
+For a future deployment, use Cloudflare Workers Builds with GitHub integration and configure a custom domain in the Cloudflare dashboard. GitHub Actions runs verification only.
