@@ -78,6 +78,15 @@ app.delete(
 	},
 );
 
+app.get("/vapid-public-key", (c) => {
+	if (!c.env.VAPID_PRIVATE_KEY) return c.text("Internal Server Error", 500);
+	try {
+		return c.text(deriveVapidPublicKey(c.env.VAPID_PRIVATE_KEY));
+	} catch {
+		return c.text("Internal Server Error", 500);
+	}
+});
+
 // RFC 8291 §4: 4096 bytes minus an 86-byte header, 1-byte delimiter, and 16-byte tag.
 const MAX_PAYLOAD_BYTES = 3993;
 
