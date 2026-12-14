@@ -11,9 +11,13 @@ it("returns the derived VAPID public key without authentication", async () => {
 	const publicKey = encodeBase64Url(
 		(await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer,
 	).replace(/=+$/, "");
-	const response = await app.request("/vapid-public-key", {}, {
-		VAPID_PRIVATE_KEY: privateKey.d,
-	} as Cloudflare.Env);
+	const response = await app.request(
+		"/vapid-public-key",
+		{},
+		{
+			VAPID_PRIVATE_KEY: privateKey.d,
+		},
+	);
 	expect(response.status).toBe(200);
 	expect(response.headers.get("content-type")).toMatch(/^text\/plain(?:;|$)/);
 	expect(await response.text()).toBe(publicKey);
@@ -22,9 +26,13 @@ it("returns the derived VAPID public key without authentication", async () => {
 it.each([undefined, "", "AA"])(
 	"returns 500 for a missing or unusable private key",
 	async (privateKey) => {
-		const response = await app.request("/vapid-public-key", {}, {
-			VAPID_PRIVATE_KEY: privateKey,
-		} as Cloudflare.Env);
+		const response = await app.request(
+			"/vapid-public-key",
+			{},
+			{
+				VAPID_PRIVATE_KEY: privateKey,
+			},
+		);
 		expect(response.status).toBe(500);
 	},
 );

@@ -79,7 +79,6 @@ app.delete(
 );
 
 app.get("/vapid-public-key", (c) => {
-	if (!c.env.VAPID_PRIVATE_KEY) return c.text("Internal Server Error", 500);
 	try {
 		return c.text(deriveVapidPublicKey(c.env.VAPID_PRIVATE_KEY));
 	} catch {
