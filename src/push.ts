@@ -21,6 +21,7 @@ export async function sendPush(
 				},
 				vapid,
 			);
+			payload.headers.ttl = (message.options?.ttl ?? 86400).toString();
 			const response = await fetch(subscription.endpoint, { ...payload, redirect: "manual" });
 			try {
 				await response.body?.cancel();

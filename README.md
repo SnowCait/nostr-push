@@ -20,6 +20,22 @@ Both routes require NIP-98 authentication, including a payload hash of the exact
 
 Endpoints must use HTTPS on the standard port, without user information or a fragment. Supported hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`.
 
+## Delivery API
+
+`POST /push` synchronously sends a notification to subscriptions owned by the given public key. Authenticate with `Authorization: Bearer <token>` and send JSON:
+
+```json
+{
+	"pubkey": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+	"payload": { "title": "New notification", "body": "Someone mentioned you." },
+	"ttl": 86400
+}
+```
+
+The public key must be 64 lowercase hexadecimal characters. `payload` is a JSON object with a maximum serialized UTF-8 size of 3,993 bytes. `ttl` is an optional nonnegative safe integer in seconds, defaulting to 86,400; zero is permitted. The response is `200` with `delivered`, `expired`, and `failed` counts, including when no subscriptions exist. `delivered` counts acceptance by push services, not receipt by devices. Invalid input returns `400`, authentication failure returns `401`, and an API configuration or database error returns `500`.
+
+Configure the Worker bindings `DELIVERY_API_TOKEN`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`. Use a token compatible with the Bearer token syntax, Base64URL-encoded VAPID keys, and a VAPID contact subject such as a `mailto:` URL. For local development, put these values in an untracked `.dev.vars` file; configure Workers secrets for deployment. Do not commit credentials.
+
 ## Development
 
 Use Node.js 24.22.0 or later in the 24.x series and npm. The project also supports the other Node.js versions listed in `package.json`. Cloudflare CLI and Vite+ are installed as project dependencies; no Cloudflare login is needed for local development or verification.

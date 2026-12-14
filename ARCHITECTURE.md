@@ -35,13 +35,13 @@ The authenticated public key determines the subscription owner. Users' Nostr pri
 
 ## Notification delivery
 
-External notification producers submit authenticated delivery requests specifying a recipient's Nostr public key and notification payload.
+Trusted notification producers send `POST /push` with bearer-token authentication and a JSON body containing a recipient's 64-character lowercase hexadecimal `pubkey` and a `payload` JSON object. The optional `ttl` is a nonnegative safe integer in seconds; it defaults to 86,400 and may be zero. The payload has no application-specific schema.
 
-Nostr Push delivers the payload to all registered subscriptions associated with that public key using Web Push and VAPID.
+The serialized payload must be at most 3,993 UTF-8 bytes. Under [RFC 8291 §4](https://www.rfc-editor.org/rfc/rfc8291.html#section-4), the 4,096-byte encrypted message limit leaves 3,993 bytes after subtracting the 86-byte encryption header, one-byte padding delimiter, and 16-byte AES-GCM authentication tag.
 
-Subscriptions confirmed to have expired or become permanently invalid are removed.
+Nostr Push synchronously sends the payload to all subscriptions for the public key using Web Push and VAPID. A completed request returns HTTP 200 with `delivered`, `expired`, and `failed` counts, including zero counts when there are no subscriptions. `delivered` counts requests accepted by push services; it does not guarantee device delivery. Responses with status 404 or 410 remove the affected subscription and increment `expired`. Other individual failures increment `failed` without stopping remaining deliveries. Invalid input returns 400, authentication failures return 400 or 401 as appropriate, and configuration or database failures return 500.
 
-The VAPID public key is publicly accessible. Delivery requests require a bearer token shared only with trusted notification producers.
+The delivery API uses the `DELIVERY_API_TOKEN`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` Worker bindings. The token is shared only with trusted notification producers. The VAPID public key is intended to be publicly accessible.
 
 ## Security
 
@@ -63,8 +63,3 @@ The VAPID public key is publicly accessible. Delivery requests require a bearer 
 | Storage | Cloudflare D1 |
 | Database access | D1 Workers Binding API |
 | Web Push | [@block65/webcrypto-web-push](https://github.com/block65/webcrypto-web-push) |
-
-## Open questions
-
-- Notification payload format
-- Partial delivery failure handling
