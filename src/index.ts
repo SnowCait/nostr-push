@@ -1,10 +1,9 @@
-import { createECDH } from "node:crypto";
 import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { decodeBase64Url } from "hono/utils/encode";
 import { validator } from "hono/validator";
 import { nip98Auth, type Nip98Env } from "./nip98";
-import { sendPush } from "./push";
+import { getVapidPublicKey, sendPush } from "./push";
 import { deleteSubscription, saveSubscription } from "./subscriptions";
 
 const app = new Hono<Nip98Env & { Bindings: Cloudflare.Env }>();
@@ -112,9 +111,7 @@ app.post(
 		if (!VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return c.text("Internal Server Error", 500);
 		const { pubkey, payload, ttl } = c.req.valid("json");
 		try {
-			const ecdh = createECDH("prime256v1");
-			ecdh.setPrivateKey(VAPID_PRIVATE_KEY, "base64url");
-			const publicKey = ecdh.getPublicKey("base64url");
+			const publicKey = getVapidPublicKey(VAPID_PRIVATE_KEY);
 			const result = await sendPush(
 				c.env.DB,
 				pubkey,

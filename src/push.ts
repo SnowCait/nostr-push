@@ -1,5 +1,12 @@
+import { createECDH } from "node:crypto";
 import { buildPushPayload, type PushMessage, type VapidKeys } from "@block65/webcrypto-web-push";
 import { deleteSubscription, getSubscriptions } from "./subscriptions";
+
+export function getVapidPublicKey(privateKey: string): string {
+	const ecdh = createECDH("prime256v1");
+	ecdh.setPrivateKey(privateKey, "base64url");
+	return ecdh.getPublicKey("base64url");
+}
 
 export async function sendPush(
 	db: D1Database,
