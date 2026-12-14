@@ -111,13 +111,12 @@ app.post(
 		if (!VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return c.text("Internal Server Error", 500);
 		const { pubkey, payload, ttl } = c.req.valid("json");
 		try {
-			const publicKey = getVapidPublicKey(VAPID_PRIVATE_KEY);
 			const result = await sendPush(
 				c.env.DB,
 				pubkey,
 				{ data: payload, ...(ttl === undefined ? {} : { options: { ttl } }) },
 				{
-					publicKey,
+					publicKey: getVapidPublicKey(VAPID_PRIVATE_KEY),
 					privateKey: VAPID_PRIVATE_KEY,
 					subject: VAPID_SUBJECT,
 				},
