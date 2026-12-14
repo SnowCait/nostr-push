@@ -20,6 +20,10 @@ Both routes require NIP-98 authentication, including a payload hash of the exact
 
 Endpoints must use HTTPS on the standard port, without user information or a fragment. Supported hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`.
 
+## VAPID public key
+
+`GET /vapid-public-key` returns the Base64URL-encoded VAPID public key as `text/plain` with HTTP 200. Authentication is not required. A missing, empty, or unusable `VAPID_PRIVATE_KEY` returns HTTP 500.
+
 ## Delivery API
 
 `POST /push` synchronously sends a notification to subscriptions owned by the given public key. Authenticate with `Authorization: Bearer <token>` and send JSON:

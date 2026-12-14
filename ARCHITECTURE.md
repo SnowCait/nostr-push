@@ -41,7 +41,7 @@ The serialized payload must be at most 3,993 UTF-8 bytes. [RFC 8291 §4](https:/
 
 Nostr Push synchronously sends the payload to all subscriptions for the public key using Web Push and VAPID. A completed request returns HTTP 200 with `delivered`, `expired`, and `failed` counts, including zero counts when there are no subscriptions. `delivered` counts requests accepted by push services; it does not guarantee device delivery. Responses with status 404 or 410 remove the affected subscription and increment `expired`. Individual encryption, delivery, or expired-subscription deletion failures increment `failed` without stopping remaining deliveries; a completed request still returns 200. Invalid input and malformed Authorization headers return 400. Missing Authorization headers and mismatched tokens return 401. Missing or empty required settings, failure to derive the VAPID public key, and subscription lookup failures return 500.
 
-The delivery API uses the `API_TOKEN`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` Worker bindings. The API token authenticates trusted external services, including notification producers. The VAPID public key is derived from the private key and requires no separate setting. It is intended to be publicly accessible to clients.
+The delivery API uses the `API_TOKEN`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` Worker bindings. The API token authenticates trusted external services, including notification producers. The VAPID public key is derived from the private key and requires no separate setting. Clients can retrieve it without authentication from `GET /vapid-public-key`, which returns the Base64URL-encoded key as `text/plain` with HTTP 200. A missing, empty, or unusable private key returns HTTP 500.
 
 ## Security
 
