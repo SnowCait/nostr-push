@@ -1,3 +1,4 @@
+import { createECDH } from "node:crypto";
 import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { decodeBase64Url } from "hono/utils/encode";
@@ -107,17 +108,19 @@ app.post(
 		return { pubkey: value.pubkey, payload: value.payload, ttl: value.ttl };
 	}),
 	async (c) => {
-		const { VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT } = c.env;
-		if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT)
-			return c.text("Internal Server Error", 500);
+		const { VAPID_PRIVATE_KEY, VAPID_SUBJECT } = c.env;
+		if (!VAPID_PRIVATE_KEY || !VAPID_SUBJECT) return c.text("Internal Server Error", 500);
 		const { pubkey, payload, ttl } = c.req.valid("json");
 		try {
+			const ecdh = createECDH("prime256v1");
+			ecdh.setPrivateKey(VAPID_PRIVATE_KEY, "base64url");
+			const publicKey = ecdh.getPublicKey("base64url");
 			const result = await sendPush(
 				c.env.DB,
 				pubkey,
 				{ data: payload, ...(ttl === undefined ? {} : { options: { ttl } }) },
 				{
-					publicKey: VAPID_PUBLIC_KEY,
+					publicKey,
 					privateKey: VAPID_PRIVATE_KEY,
 					subject: VAPID_SUBJECT,
 				},

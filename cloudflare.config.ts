@@ -8,7 +8,6 @@ export default defineConfig(({ mode }) => ({
 		entrypoint,
 		env: {
 			DELIVERY_API_TOKEN: bindings.secret(),
-			VAPID_PUBLIC_KEY: bindings.secret(),
 			VAPID_PRIVATE_KEY: bindings.secret(),
 			VAPID_SUBJECT: bindings.secret(),
 			DB: bindings.d1({

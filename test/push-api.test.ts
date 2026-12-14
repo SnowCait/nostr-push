@@ -9,9 +9,9 @@ const pubkey = "ab".repeat(32);
 const endpoint = "https://fcm.googleapis.com/1";
 const token = "test-delivery-token";
 let p256dh: string;
+let vapidPublicKey: string;
 let settings: {
 	DELIVERY_API_TOKEN: string;
-	VAPID_PUBLIC_KEY: string;
 	VAPID_PRIVATE_KEY: string;
 	VAPID_SUBJECT: string;
 };
@@ -51,11 +51,11 @@ describe("push API", () => {
 			"verify",
 		])) as CryptoKeyPair;
 		const jwk = (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey;
+		vapidPublicKey = encodeBase64Url(
+			(await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer,
+		).replace(/=+$/, "");
 		settings = {
 			DELIVERY_API_TOKEN: token,
-			VAPID_PUBLIC_KEY: encodeBase64Url(
-				(await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer,
-			).replace(/=+$/, ""),
 			VAPID_PRIVATE_KEY: jwk.d!,
 			VAPID_SUBJECT: "mailto:test@example.com",
 		};
@@ -88,6 +88,9 @@ describe("push API", () => {
 			headers: { ttl: expected },
 			redirect: "manual",
 		});
+		expect(new Headers(fetchMock.mock.calls[0][1].headers).get("authorization")).toMatch(
+			new RegExp(`^vapid t=[^,]+, k=${vapidPublicKey}$`),
+		);
 	});
 
 	it.each([
@@ -155,8 +158,6 @@ describe("push API", () => {
 	it.each([
 		["DELIVERY_API_TOKEN", ""],
 		["DELIVERY_API_TOKEN", undefined],
-		["VAPID_PUBLIC_KEY", ""],
-		["VAPID_PUBLIC_KEY", undefined],
 		["VAPID_PRIVATE_KEY", ""],
 		["VAPID_PRIVATE_KEY", undefined],
 		["VAPID_SUBJECT", ""],
@@ -166,6 +167,15 @@ describe("push API", () => {
 		const fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
 		expect((await request(valid(), `Bearer ${token}`, { [name]: value })).status).toBe(500);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("returns 500 without sending when the VAPID private key cannot be used", async () => {
+		await saveSubscription(env.DB, pubkey, { endpoint, p256dh, auth: "AQEBAQEBAQEBAQEBAQEBAQ" });
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		const response = await request(valid(), `Bearer ${token}`, { VAPID_PRIVATE_KEY: "AA" });
+		expect(response.status).toBe(500);
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
