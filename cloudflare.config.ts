@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => ({
 		compatibilityDate: "2026-12-08",
 		entrypoint,
 		env: {
+			ALLOWED_ORIGIN: bindings.text(process.env.ALLOWED_ORIGIN ?? ""),
 			API_TOKEN: bindings.secret(),
 			VAPID_PRIVATE_KEY: bindings.secret(),
 			VAPID_SUBJECT: bindings.secret(),

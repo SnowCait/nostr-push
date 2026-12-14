@@ -12,6 +12,7 @@ const secret = generateSecretKey();
 const pubkey = getPublicKey(secret);
 const otherPubkey = getPublicKey(generateSecretKey());
 const url = "https://example.com/subscriptions";
+const origin = "https://client.example";
 let p256dh: string;
 let vapid: VapidKeys;
 const auth = "AQEBAQEBAQEBAQEBAQEBAQ";
@@ -47,11 +48,12 @@ async function register(endpoint: string, padded: boolean) {
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
+				Origin: origin,
 				Authorization: `Nostr ${btoa(JSON.stringify(event))}`,
 			},
 			body,
 		},
-		env,
+		{ ...env, ALLOWED_ORIGIN: origin },
 	);
 }
 

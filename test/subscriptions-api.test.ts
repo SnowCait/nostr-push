@@ -7,6 +7,7 @@ import app from "../src/index";
 import { getSubscriptions } from "../src/subscriptions";
 
 const url = "https://example.com/subscriptions";
+const origin = "https://client.example";
 const endpoint = "https://fcm.googleapis.com/fcm/send/123";
 const alice = generateSecretKey();
 const bob = generateSecretKey();
@@ -22,6 +23,7 @@ async function signedRequest(
 	body: string,
 	secret = alice,
 	signedBody = body,
+	requestOrigin = origin,
 ) {
 	const hash = new Uint8Array(
 		await crypto.subtle.digest("SHA-256", new TextEncoder().encode(signedBody)),
@@ -46,11 +48,12 @@ async function signedRequest(
 			method,
 			headers: {
 				"Content-Type": "application/json",
+				Origin: requestOrigin,
 				Authorization: `Nostr ${btoa(JSON.stringify(event))}`,
 			},
 			body,
 		},
-		env,
+		{ ...env, ALLOWED_ORIGIN: origin },
 	);
 }
 
@@ -80,7 +83,9 @@ describe("subscription API", () => {
 
 	it("registers, updates, and deletes only the authenticated owner's subscription", async () => {
 		const body = JSON.stringify({ ...subscription(), pubkey: bobPubkey, ignored: "value" });
-		expect((await signedRequest("POST", body)).status).toBe(204);
+		const registration = await signedRequest("POST", body);
+		expect(registration.status).toBe(204);
+		expect(registration.headers.get("Access-Control-Allow-Origin")).toBe(origin);
 		expect((await signedRequest("POST", body, bob)).status).toBe(204);
 		const updated = JSON.stringify({
 			...subscription(),
@@ -97,6 +102,20 @@ describe("subscription API", () => {
 		expect((await signedRequest("DELETE", JSON.stringify({ endpoint }))).status).toBe(204);
 	});
 
+	it("does not alter subscriptions when a signed request has a disallowed origin", async () => {
+		const body = JSON.stringify(subscription());
+		expect((await signedRequest("POST", body)).status).toBe(204);
+		const changed = JSON.stringify(subscription("https://fcm.googleapis.com/fcm/send/other"));
+		expect(
+			(await signedRequest("POST", changed, alice, changed, "https://evil.example")).status,
+		).toBe(403);
+		const remove = JSON.stringify({ endpoint });
+		expect(
+			(await signedRequest("DELETE", remove, alice, remove, "https://evil.example")).status,
+		).toBe(403);
+		expect(await getSubscriptions(env.DB, alicePubkey)).toEqual([{ endpoint, p256dh, auth }]);
+	});
+
 	it.each(["POST", "DELETE"] as const)(
 		"requires authentication and a hash of the actual %s body",
 		async (method) => {
@@ -105,19 +124,19 @@ describe("subscription API", () => {
 				expect((await signedRequest("POST", body)).status).toBe(204);
 			}
 			const expected = method === "DELETE" ? [{ endpoint, p256dh, auth }] : [];
-			expect(
-				(
-					await app.request(
-						url,
-						{ method, headers: { "Content-Type": "application/json" }, body },
-						env,
-					)
-				).status,
-			).toBe(401);
+			const missingAuth = await app.request(
+				url,
+				{ method, headers: { "Content-Type": "application/json", Origin: origin }, body },
+				{ ...env, ALLOWED_ORIGIN: origin },
+			);
+			expect(missingAuth.status).toBe(401);
+			expect(missingAuth.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+			expect(missingAuth.headers.get("WWW-Authenticate")).toBe("Nostr");
 			expect(await getSubscriptions(env.DB, alicePubkey)).toEqual(expected);
 			const response = await signedRequest(method, body, alice, body + " ");
 			expect(response.status).toBe(401);
 			expect(response.headers.get("WWW-Authenticate")).toBe("Nostr");
+			expect(response.headers.get("Access-Control-Allow-Origin")).toBe(origin);
 			expect(await getSubscriptions(env.DB, alicePubkey)).toEqual(expected);
 		},
 	);

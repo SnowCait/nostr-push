@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
+import { cors } from "hono/cors";
+import { createMiddleware } from "hono/factory";
 import { decodeBase64Url } from "hono/utils/encode";
 import { validator } from "hono/validator";
 import { nip98Auth, type Nip98Env } from "./nip98";
@@ -35,6 +37,24 @@ function decodeKey(value: string): Uint8Array | undefined {
 	}
 }
 
+const requireOrigin = createMiddleware<Nip98Env & { Bindings: Cloudflare.Env }>(async (c, next) => {
+	const allowed = c.env.ALLOWED_ORIGIN;
+	if (!allowed || allowed === "*") return c.text("Internal Server Error", 500);
+	if (c.req.header("Origin") !== allowed) return c.text("Forbidden", 403);
+	await next();
+});
+
+app.use("/subscriptions", requireOrigin);
+app.use("/vapid-public-key", requireOrigin);
+app.use(
+	"/subscriptions",
+	cors({
+		origin: (origin) => origin,
+		allowMethods: ["POST", "DELETE"],
+		allowHeaders: ["Authorization", "Content-Type"],
+	}),
+);
+app.use("/vapid-public-key", cors({ origin: (origin) => origin, allowMethods: ["GET"] }));
 app.use("/subscriptions", nip98Auth);
 app.post(
 	"/subscriptions",

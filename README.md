@@ -16,13 +16,13 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the architecture and design decisions
 
 `POST /subscriptions` registers or updates a browser `PushSubscription.toJSON()` object. It requires an HTTPS `endpoint` and `keys` containing Base64URL `p256dh` and `auth` values; `expirationTime` and other properties are ignored. `DELETE /subscriptions` accepts a JSON object containing `endpoint` and succeeds even if the subscription does not exist.
 
-Both routes require NIP-98 authentication, including a payload hash of the exact request body. The authenticated public key owns the subscription. Successful requests return `204`; invalid input returns `400` and authentication failures return `401`.
+Both routes require a matching `Origin` header and NIP-98 authentication, including a payload hash of the exact request body. The authenticated public key owns the subscription. Successful requests return `204`; invalid input returns `400` and authentication failures return `401`.
 
 Endpoints must use HTTPS on the standard port, without user information or a fragment. Supported hosts are `fcm.googleapis.com`, `updates.push.services.mozilla.com`, subdomains of `push.apple.com`, and subdomains of `notify.windows.com`.
 
 ## VAPID public key
 
-`GET /vapid-public-key` returns the Base64URL-encoded VAPID public key as `text/plain` with HTTP 200. Authentication is not required. A missing, empty, or unusable `VAPID_PRIVATE_KEY` returns HTTP 500.
+`GET /vapid-public-key` returns the Base64URL-encoded VAPID public key as `text/plain` with HTTP 200. Requests must include a matching `Origin` header; authentication is not required. A missing, empty, or unusable `VAPID_PRIVATE_KEY` returns HTTP 500.
 
 ## Delivery API
 
@@ -40,6 +40,12 @@ The public key must be 64 lowercase hexadecimal characters. `payload` is a JSON 
 
 Configure the Worker bindings `API_TOKEN`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`. Use an API token for trusted external services that is compatible with the Bearer token syntax, a Base64URL-encoded VAPID private key, and a VAPID contact subject such as a `mailto:` URL. The VAPID public key is derived from the private key and does not require a separate setting. For local development, put these values in an untracked `.dev.vars` file; configure Workers secrets for deployment. Do not commit credentials.
 
+## Browser origins
+
+Set `ALLOWED_ORIGIN` to the single application origin in the build process environment; for a nostter deployment, use `https://nostter.app`. The Worker embeds this value as a text binding. For local development, set the environment variable before starting `npm run dev`; set it in the Workers Builds build environment for deployment. Wildcards and multiple origins are not supported.
+
+`GET /vapid-public-key`, `POST /subscriptions`, `DELETE /subscriptions`, and their preflight requests require an exact `Origin` match. A missing or mismatched Origin returns `403`; a missing or empty `ALLOWED_ORIGIN` returns `500`. Allowed preflights return CORS headers without requiring NIP-98 authentication. Origin validation does not replace authentication: non-browser HTTP clients can forge the header. The server-to-server `POST /push` is not subject to this restriction.
+
 ## Development
 
 Use Node.js 24.22.0 or later in the 24.x series and npm. The project also supports the other Node.js versions listed in `package.json`. Cloudflare CLI and Vite+ are installed as project dependencies; no Cloudflare login is needed for local development or verification.
@@ -49,7 +55,7 @@ Install dependencies and start the local Workers development server:
 ```sh
 npm ci
 npx cf d1 migrations apply 00000000-0000-4000-8000-000000000002 --local
-npm run dev
+ALLOWED_ORIGIN=https://example.com npm run dev
 ```
 
 Run the migration command again whenever migrations change. The UUID identifies the local database in development mode only. The command records applied migrations, and the local database persists across server restarts. The test suite applies migrations separately to its isolated database.
